@@ -18,6 +18,8 @@ function isWebClient(): boolean {
   return typeof window !== 'undefined' && (window as Window & { __oslWeb?: boolean }).__oslWeb === true
 }
 
+const WEB_REFRESH_MS = 5 * 60_000
+
 export function useAppInfo() {
   return useQuery({ queryKey: ['appInfo'], queryFn: () => ipcInvoke('app:getInfo', undefined), staleTime: Infinity })
 }
@@ -27,11 +29,19 @@ export function useSettings() {
 }
 
 export function usePeople() {
-  return useQuery({ queryKey: ['people'], queryFn: () => ipcInvoke('people:list', undefined) })
+  return useQuery({
+    queryKey: ['people'],
+    queryFn: () => ipcInvoke('people:list', undefined),
+    refetchInterval: isWebClient() ? WEB_REFRESH_MS : undefined
+  })
 }
 
 export function useCalendars() {
-  return useQuery({ queryKey: ['calendars'], queryFn: () => ipcInvoke('calendars:list', undefined) })
+  return useQuery({
+    queryKey: ['calendars'],
+    queryFn: () => ipcInvoke('calendars:list', undefined),
+    refetchInterval: isWebClient() ? WEB_REFRESH_MS : undefined
+  })
 }
 
 export function useEventDetail(id: string | null) {
@@ -166,19 +176,28 @@ export function useSyncNow() {
 }
 
 export function useChores() {
-  return useQuery({ queryKey: ['chores'], queryFn: () => ipcInvoke('chores:list', undefined) })
+  return useQuery({
+    queryKey: ['chores'],
+    queryFn: () => ipcInvoke('chores:list', undefined),
+    refetchInterval: isWebClient() ? WEB_REFRESH_MS : undefined
+  })
 }
 
 export function useChoresDay(date: string) {
   return useQuery({
     queryKey: ['choresDay', date],
     queryFn: () => ipcInvoke('chores:getDay', { date }),
-    placeholderData: (prev) => prev
+    placeholderData: (prev) => prev,
+    refetchInterval: isWebClient() ? WEB_REFRESH_MS : undefined
   })
 }
 
 export function useBalances() {
-  return useQuery({ queryKey: ['balances'], queryFn: () => ipcInvoke('stars:balances', undefined) })
+  return useQuery({
+    queryKey: ['balances'],
+    queryFn: () => ipcInvoke('stars:balances', undefined),
+    refetchInterval: isWebClient() ? WEB_REFRESH_MS : undefined
+  })
 }
 
 export function useChoreMutations() {
@@ -237,7 +256,11 @@ export function useRewardMutations() {
 }
 
 export function useLists() {
-  return useQuery({ queryKey: ['lists'], queryFn: () => ipcInvoke('lists:getAll', undefined) })
+  return useQuery({
+    queryKey: ['lists'],
+    queryFn: () => ipcInvoke('lists:getAll', undefined),
+    refetchInterval: isWebClient() ? WEB_REFRESH_MS : undefined
+  })
 }
 
 export function useListMutations() {
@@ -269,7 +292,8 @@ export function useMeals(start: string, end: string) {
   return useQuery({
     queryKey: ['meals', start, end],
     queryFn: () => ipcInvoke('meals:getRange', { start, end }),
-    placeholderData: (prev) => prev
+    placeholderData: (prev) => prev,
+    refetchInterval: isWebClient() ? WEB_REFRESH_MS : undefined
   })
 }
 

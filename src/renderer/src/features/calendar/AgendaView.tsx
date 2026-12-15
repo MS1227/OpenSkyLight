@@ -10,6 +10,7 @@ export function AgendaView() {
   const range = useViewRange()
   const { byDay, peopleById, calendarsById } = useCalendarData(range)
   const { data: settings } = useSettings()
+  const todayKey = useUi((s) => s.todayKey)
   const openEdit = useUi((s) => s.openEdit)
   const openCreate = useUi((s) => s.openCreate)
   const timeFormat = settings?.timeFormat ?? '12h'
@@ -22,7 +23,7 @@ export function AgendaView() {
           const key = day.toISODate()!
           const occurrences = byDay.get(key) ?? []
           if (occurrences.length === 0) return null
-          const today = isToday(key)
+          const today = isToday(key, todayKey)
           return (
             <div key={key} className="animate-rise flex gap-4 py-2" style={{ animationDelay: `${i * 30}ms` }}>
               <button
