@@ -13,6 +13,8 @@ interface UiState {
   view: CalendarViewKind
   /** YYYY-MM-DD in the device zone */
   focusedDate: string
+  /** YYYY-MM-DD in the device zone; updates at local midnight */
+  todayKey: string
   hiddenPeople: string[]
   editor: EditorState
   settingsOpen: boolean
@@ -20,6 +22,7 @@ interface UiState {
   setView(view: CalendarViewKind): void
   setFocusedDate(date: string): void
   goToday(): void
+  syncToday(): void
   step(direction: 1 | -1): void
   togglePerson(id: string): void
   openCreate(date?: string): void
@@ -33,13 +36,27 @@ const today = (): string => DateTime.now().setZone(ZONE).toISODate()!
 export const useUi = create<UiState>((set, get) => ({
   view: 'home',
   focusedDate: today(),
+  todayKey: today(),
   hiddenPeople: [],
   editor: { mode: 'closed' },
   settingsOpen: false,
 
   setView: (view) => set({ view }),
   setFocusedDate: (focusedDate) => set({ focusedDate }),
-  goToday: () => set({ focusedDate: today() }),
+  goToday: () => {
+    const next = today()
+    set({ focusedDate: next, todayKey: next })
+  },
+  syncToday: () => {
+    const next = today()
+    const { todayKey, focusedDate } = get()
+    if (next === todayKey) return
+    set({
+      todayKey: next,
+      // If the user was on "today", follow the day change automatically.
+      focusedDate: focusedDate === todayKey ? next : focusedDate
+    })
+  },
   step: (direction) => {
     const { view, focusedDate } = get()
     if (view === 'home' || view === 'lists') return

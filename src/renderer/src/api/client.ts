@@ -24,6 +24,10 @@ const httpBridge: Window['osl'] = {
   }
 }
 
+if (typeof window !== 'undefined' && !window.osl) {
+  (window as Window & {__oslWeb?: boolean}).__oslWeb = true
+}
+
 export function ensureBridge(): Window['osl'] {
   if (typeof window !== 'undefined') {
     if (!window.osl) window.osl = httpBridge

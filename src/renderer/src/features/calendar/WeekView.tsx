@@ -14,6 +14,7 @@ export function WeekView() {
   const range = useViewRange()
   const { byDay, peopleById, calendarsById } = useCalendarData(range)
   const { data: settings } = useSettings()
+  const todayKey = useUi((s) => s.todayKey)
   const openCreate = useUi((s) => s.openCreate)
   const openEdit = useUi((s) => s.openEdit)
   const timeFormat = settings?.timeFormat ?? '12h'
@@ -26,7 +27,7 @@ export function WeekView() {
       {days.map((day, i) => {
         const key = day.toISODate()!
         const occurrences = byDay.get(key) ?? []
-        const today = isToday(key)
+        const today = isToday(key, todayKey)
         return (
           <div
             key={key}

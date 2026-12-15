@@ -10,6 +10,7 @@ const MAX_PILLS = 3
 export function MonthView() {
   const range = useViewRange()
   const { byDay, peopleById, calendarsById } = useCalendarData(range)
+  const todayKey = useUi((s) => s.todayKey)
   const focusedDate = useUi((s) => s.focusedDate)
   const setFocusedDate = useUi((s) => s.setFocusedDate)
   const setView = useUi((s) => s.setView)
@@ -34,7 +35,7 @@ export function MonthView() {
         {days.map((day, i) => {
           const key = day.toISODate()!
           const occurrences = byDay.get(key) ?? []
-          const today = isToday(key)
+          const today = isToday(key, todayKey)
           const inMonth = day.month === focusedMonth
           const overflow = occurrences.length - MAX_PILLS
           return (

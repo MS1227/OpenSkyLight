@@ -3,9 +3,11 @@ import {mkdirSync, promises as fs} from 'node:fs'
 import {extname, join, normalize, resolve, sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {DateTime} from 'luxon'
+import {and, eq, isNull} from 'drizzle-orm'
 import type {IpcChannel} from '@shared/ipc/contract'
 import {type ApiSurface, isChannelExposed, requiresDmzToken} from '@shared/ipc/exposure'
 import {openDatabase} from '@main/db/client'
+import {calendars} from '@main/db/schema'
 import {createSettingsService} from '@main/services/settingsService'
 import {createPeopleService} from '@main/services/peopleService'
 import {createCalendarService} from '@main/services/calendarService'
@@ -26,6 +28,7 @@ import {createCompanionTokens} from '@main/companion/companionTokens'
 const MAX_BODY_BYTES = 512 * 1024
 const DEFAULT_DMZ_RATE_LIMIT_PER_MIN = 120
 const DEFAULT_DMZ_RATE_LIMIT_WINDOW_MS = 60_000
+const ICS_REFRESH_MS = 15 * 60 * 1000
 const MIME: Record<string, string> = {
     '.html': 'text/html; charset=utf-8',
     '.js': 'text/javascript; charset=utf-8',
@@ -302,6 +305,75 @@ export async function main(): Promise<void> {
     const pairShellBase = `${(pairBaseUrl ?? `http://localhost:${port}/`).replace(/\/$/, '')}/`
     const pairApiBase = `${(pairApiBaseUrl ?? pairShellBase).replace(/\/$/, '')}/`
 
+    let icsTimer: NodeJS.Timeout | null = null
+    let icsInFlight: Promise<void> | null = null
+    let icsState: 'idle' | 'syncing' | 'error' = 'idle'
+    let icsLastError: string | null = null
+
+    function pullIcsNow(): Promise<void> {
+        if (icsInFlight) return icsInFlight
+        icsState = 'syncing'
+        icsLastError = null
+        const run = (async () => {
+            let anyChange = false
+            try {
+                const feeds = db
+                    .select()
+                    .from(calendars)
+                    .where(and(eq(calendars.provider, 'ics'), isNull(calendars.deletedAt)))
+                    .all()
+                for (const cal of feeds) {
+                    try {
+                        anyChange = (await icsSync.pullFeed(cal)) || anyChange
+                    } catch (err) {
+                        const message = err instanceof Error ? err.message : 'feed failed'
+                        icsLastError = message
+                        db.update(calendars).set({syncError: message}).where(eq(calendars.id, cal.id)).run()
+                    }
+                }
+            } finally {
+                icsState = icsLastError ? 'error' : 'idle'
+                if (anyChange) broadcast('push:dataChanged', {domain: 'events'})
+            }
+        })()
+        icsInFlight = run.finally(() => {
+            icsInFlight = null
+        })
+        return icsInFlight
+    }
+
+    const icsSyncManager = {
+        start: (): void => {
+            if (icsTimer) return
+            setTimeout(() => void pullIcsNow(), 3_000)
+            icsTimer = setInterval(() => void pullIcsNow(), ICS_REFRESH_MS)
+        },
+        stop: (): void => {
+            if (icsTimer) clearInterval(icsTimer)
+            icsTimer = null
+        },
+        syncNow: (): void => {
+            void pullIcsNow()
+        },
+        getStatus: () => ({
+            state: icsState,
+            lastError: icsLastError,
+            calendars: db
+                .select()
+                .from(calendars)
+                .where(isNull(calendars.deletedAt))
+                .all()
+                .filter((c) => c.provider !== 'local')
+                .map((c) => ({
+                    id: c.id,
+                    name: c.name,
+                    provider: c.provider,
+                    lastSyncedAt: c.lastSyncedAt,
+                    syncError: c.syncError
+                }))
+        })
+    }
+
     const services: Services = {
         settings,
         people: createPeopleService(db),
@@ -323,12 +395,7 @@ export async function main(): Promise<void> {
             api: () => unsupported('Google calendar sync')
         },
         icsSync,
-        syncManager: {
-            start: () => undefined,
-            stop: () => undefined,
-            syncNow: () => undefined,
-            getStatus: () => ({state: 'idle', lastError: null, calendars: []})
-        },
+        syncManager: icsSyncManager,
         weather: createWeatherService(settings),
         auth: createAuthService(settings),
         chores,
@@ -381,11 +448,19 @@ export async function main(): Promise<void> {
         zone: deviceTz()
     })
 
+    const rpcDispatch = async (channel: IpcChannel, payload: unknown): Promise<unknown> => {
+        const result = await dispatch(services, table, channel, payload, {gate: 'pin', broadcast})
+        // The core handler starts a sync after ics:add; wait for it so the
+        // renderer's follow-up fetch sees the new events.
+        if (channel === 'ics:add') await pullIcsNow()
+        return result
+    }
+
     const server = createWebHttpServer({
         staticRoot,
         version: process.env.npm_package_version ?? 'dev',
         surface: 'lan',
-        rpcDispatch: (channel, payload) => dispatch(services, table, channel, payload, {gate: 'pin', broadcast}),
+        rpcDispatch,
         verifyToken: tokens.verify
     })
 
@@ -394,12 +469,14 @@ export async function main(): Promise<void> {
         console.log(`[web] Database: ${dbPath}`)
     })
 
+    icsSyncManager.start()
+
     if (Number.isFinite(dmzPort) && dmzPort > 0) {
         const dmzServer = createWebHttpServer({
             staticRoot,
             version: process.env.npm_package_version ?? 'dev',
             surface: 'dmz',
-            rpcDispatch: (channel, payload) => dispatch(services, table, channel, payload, {gate: 'pin', broadcast}),
+            rpcDispatch,
             verifyToken: tokens.verify,
             dmz: {
                 allowedOrigins: dmzAllowedOrigins,

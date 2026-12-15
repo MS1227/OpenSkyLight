@@ -20,8 +20,8 @@ export function formatDayHeading(dateIso: string): { weekday: string; day: strin
   return { weekday: d.toFormat('ccc'), day: d.toFormat('d'), month: d.toFormat('LLL') }
 }
 
-export function isToday(dateIso: string): boolean {
-  return dateIso === DateTime.now().setZone(ZONE).toISODate()
+export function isToday(dateIso: string, todayKey = DateTime.now().setZone(ZONE).toISODate()!): boolean {
+  return dateIso === todayKey
 }
 
 export function initials(name: string): string {

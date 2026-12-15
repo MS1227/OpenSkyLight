@@ -110,6 +110,7 @@ function PersonColumn({ person, chores, date, canCheck }: { person: PersonDto; c
 
 export function ChoresView() {
   const focusedDate = useUi((s) => s.focusedDate)
+  const todayKey = useUi((s) => s.todayKey)
   const hiddenPeople = useUi((s) => s.hiddenPeople)
   const setSettingsOpen = useUi((s) => s.setSettingsOpen)
   const { data: people = [] } = usePeople()
@@ -117,7 +118,7 @@ export function ChoresView() {
   const [rewardsOpen, setRewardsOpen] = useState(false)
   const day = DateTime.fromISO(focusedDate, { zone: ZONE })
   // checking off chores for other days is allowed only for today and the past
-  const canCheck = focusedDate <= DateTime.now().setZone(ZONE).toISODate()!
+  const canCheck = focusedDate <= todayKey
 
   const byPerson = new Map<string, DayChoreDto[]>()
   for (const c of chores) {
@@ -132,7 +133,7 @@ export function ChoresView() {
       <div className="animate-rise mb-4 flex items-end gap-4">
         <div className="flex-1">
           <div className="font-display text-4xl">
-            {isToday(focusedDate) ? "Today's chores" : `Chores · ${day.toFormat('cccc, LLL d')}`}
+            {isToday(focusedDate, todayKey) ? "Today's chores" : `Chores · ${day.toFormat('cccc, LLL d')}`}
           </div>
         </div>
         <BigButton variant="ghost" onClick={() => setRewardsOpen(true)}>
