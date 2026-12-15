@@ -360,11 +360,13 @@ function IcsSection() {
   const ics = useIcsMutations()
   const [url, setUrl] = useState('')
   const [name, setName] = useState('')
+  const [color, setColor] = useState<string>(PERSON_COLORS[9])
+  const [recoloring, setRecoloring] = useState<string | null>(null)
   const feeds = calendars.filter((c) => c.provider === 'ics')
 
   const add = (): void => {
     ics.add.mutate(
-      { url: url.trim(), name: name.trim() || 'Subscribed calendar', color: PERSON_COLORS[9] },
+      { url: url.trim(), name: name.trim() || 'Subscribed calendar', color },
       {
         onSuccess: () => {
           setUrl('')
@@ -379,29 +381,51 @@ function IcsSection() {
       <FieldLabel>Subscribed feeds (ICS)</FieldLabel>
       <div className="flex flex-col gap-2">
         {feeds.map((c) => (
-          <div key={c.id} className="flex items-center gap-3 rounded-2xl bg-paper-deep/50 p-3">
-            <span className="h-6 w-6 rounded-full" style={{ backgroundColor: c.color }} />
-            <span className="min-w-0 flex-1 truncate text-lg font-bold">{c.name}</span>
-            <Toggle
-              checked={c.visible}
-              onChange={(visible) => calendarMutations.update.mutate({ id: c.id, visible })}
-              label="Visible"
-            />
-            <button
-              type="button"
-              onClick={() => calendarMutations.remove.mutate({ id: c.id })}
-              className="pressable rounded-full border-2 border-ember-soft px-4 py-1.5 text-sm font-bold text-ember-deep"
-            >
-              Remove
-            </button>
+          <div key={c.id} className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-3">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                aria-label={`Change color for ${c.name}`}
+                onClick={() => setRecoloring(recoloring === c.id ? null : c.id)}
+                className={`pressable h-8 w-8 shrink-0 rounded-full ${
+                  recoloring === c.id ? 'ring-4 ring-ink ring-offset-2 ring-offset-card' : ''
+                }`}
+                style={{ backgroundColor: c.color }}
+              />
+              <span className="min-w-0 flex-1 truncate text-lg font-bold">{c.name}</span>
+              <Toggle
+                checked={c.visible}
+                onChange={(visible) => calendarMutations.update.mutate({ id: c.id, visible })}
+                label="Visible"
+              />
+              <button
+                type="button"
+                onClick={() => calendarMutations.remove.mutate({ id: c.id })}
+                className="pressable rounded-full border-2 border-ember-soft px-4 py-1.5 text-sm font-bold text-ember-deep"
+              >
+                Remove
+              </button>
+            </div>
+            {recoloring === c.id && (
+              <ColorGrid
+                value={c.color}
+                onChange={(next) => {
+                  calendarMutations.update.mutate({ id: c.id, color: next })
+                  setRecoloring(null)
+                }}
+              />
+            )}
           </div>
         ))}
-        <div className="flex flex-col gap-2 rounded-2xl bg-paper-deep/50 p-3 sm:flex-row">
-          <OskInput value={url} onChange={setUrl} placeholder="https://… .ics feed URL" className="flex-[2]" />
-          <OskInput value={name} onChange={setName} placeholder="Name" className="flex-1" />
-          <BigButton variant="ghost" onClick={add} disabled={!/^https?:\/\/.+/.test(url.trim()) || ics.add.isPending}>
-            Add
-          </BigButton>
+        <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-3">
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <OskInput value={url} onChange={setUrl} placeholder="https://… .ics feed URL" className="flex-[2]" />
+            <OskInput value={name} onChange={setName} placeholder="Name" className="flex-1" />
+            <BigButton variant="ghost" onClick={add} disabled={!/^https?:\/\/.+/.test(url.trim()) || ics.add.isPending}>
+              Add
+            </BigButton>
+          </div>
+          <ColorGrid value={color} onChange={setColor} />
         </div>
       </div>
     </div>

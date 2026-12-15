@@ -14,6 +14,10 @@ import type {
 import type { DateRange } from '@shared/dates'
 import { useToasts } from '../stores/toastStore'
 
+function isWebClient(): boolean {
+  return typeof window !== 'undefined' && (window as Window & { __oslWeb?: boolean }).__oslWeb === true
+}
+
 export function useAppInfo() {
   return useQuery({ queryKey: ['appInfo'], queryFn: () => ipcInvoke('app:getInfo', undefined), staleTime: Infinity })
 }
@@ -42,7 +46,9 @@ export function useOccurrences(range: DateRange) {
   return useQuery({
     queryKey: ['occurrences', range.start, range.end],
     queryFn: () => ipcInvoke('events:getOccurrences', { start: range.start, end: range.end }),
-    placeholderData: (prev) => prev
+    placeholderData: (prev) => prev,
+    // Web mode has no push channel, so poll for ICS sync results.
+    refetchInterval: isWebClient() ? 60_000 : undefined
   })
 }
 
