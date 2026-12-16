@@ -6,6 +6,7 @@
 html,
 body,
 #root {
+  min-height: 100%;
   height: 100%;
 }
 
@@ -19,6 +20,11 @@ body {
   color: var(--color-ink);
   overscroll-behavior-y: none;
   -webkit-tap-highlight-color: transparent;
+}
+
+#root {
+  min-height: 100dvh;
+  min-height: 100vh;
 }
 
 @utility pressable {

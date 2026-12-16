@@ -35,7 +35,7 @@ export default function App() {
   if (!paired) return <PairScreen onPaired={() => setPaired(getToken() !== null)} />
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex min-h-dvh min-h-screen flex-col">
       <header className="flex items-baseline gap-2 px-5 pt-5 pb-3" style={{ paddingTop: 'max(1.25rem, env(safe-area-inset-top))' }}>
         <h1 className="font-display text-2xl font-semibold">{TABS.find((t) => t.id === tab)?.label}</h1>
         <span className="text-sm font-bold text-ink-faint">{DateTime.now().toFormat('ccc, LLL d')}</span>
@@ -51,8 +51,8 @@ export default function App() {
       </main>
 
       <nav
-        className="flex border-t border-line bg-card"
-        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+        className="flex shrink-0 border-t border-line bg-card"
+        style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
       >
         {TABS.map((t) => (
           <button
