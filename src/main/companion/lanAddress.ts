@@ -59,3 +59,10 @@ export function pickLanAddresses(
   relaxed.sort((a, b) => b.score - a.score)
   return [...new Set(relaxed.map((c) => c.ip))]
 }
+
+export function resolveBestLanIp(
+  ifaces: NodeJS.Dict<os.NetworkInterfaceInfo[]> = os.networkInterfaces()
+): string | null {
+  const ips = pickLanAddresses(ifaces)
+  return ips.length > 0 ? ips[0]! : null
+}

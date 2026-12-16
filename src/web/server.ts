@@ -24,6 +24,7 @@ import {createIcsSync} from '@main/sync/icsSync'
 import {AppError} from '@main/services/errors'
 import {buildChannelTable, dispatch, type Services} from '@main/ipc/core'
 import {createCompanionTokens} from '@main/companion/companionTokens'
+import {resolveBestLanIp} from '@main/companion/lanAddress'
 
 const MAX_BODY_BYTES = 512 * 1024
 const DEFAULT_DMZ_RATE_LIMIT_PER_MIN = 120
@@ -302,8 +303,13 @@ export async function main(): Promise<void> {
     }
     const pairBaseUrl = process.env.OSL_PAIR_BASE_URL?.trim() || null
     const pairApiBaseUrl = process.env.OSL_PAIR_API_BASE_URL?.trim() || null
-    const pairShellBase = `${(pairBaseUrl ?? `http://localhost:${port}/`).replace(/\/$/, '')}/`
+    const resolvedLanIp = resolveBestLanIp()
+    const autoPairBase = resolvedLanIp ? `http://${resolvedLanIp}:${port}/` : null
+    const pairShellBase = `${(pairBaseUrl ?? autoPairBase ?? `http://localhost:${port}/`).replace(/\/$/, '')}/`
     const pairApiBase = `${(pairApiBaseUrl ?? pairShellBase).replace(/\/$/, '')}/`
+    if (!pairBaseUrl && !resolvedLanIp) {
+        console.warn('[web] No LAN IP detected for companion pairing; using localhost. Set OSL_PAIR_BASE_URL to override.')
+    }
 
     let icsTimer: NodeJS.Timeout | null = null
     let icsInFlight: Promise<void> | null = null
@@ -435,7 +441,12 @@ export async function main(): Promise<void> {
             }),
             issueToken: () => {
                 const token = tokens.issue()
-                return {url: `${pairShellBase}#t=${token}&api=${encodeURIComponent(pairApiBase)}`}
+                const url = `${pairShellBase}#t=${token}&api=${encodeURIComponent(pairApiBase)}`
+                console.log('[web] Pairing URL:', url)
+                if (pairShellBase.includes('localhost') || pairShellBase.includes('127.0.0.1')) {
+                    console.warn('[web] Pairing URL is localhost; phones cannot reach it. Set OSL_PAIR_BASE_URL to http://<pi-lan-ip>:8420/')
+                }
+                return {url}
             },
             unpairAll: () => tokens.revokeAll(),
             stop: () => undefined,
