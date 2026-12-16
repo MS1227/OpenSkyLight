@@ -272,7 +272,8 @@ export function createWebHttpServer(deps: WebHttpServerDeps) {
             res.writeHead(404).end('Not found')
             return
         }
-        void serveStatic(deps.staticRoot, res, url)
+        // LAN mode: serve the companion (phone) web app by default.
+        void serveStatic(dmzCompanionStaticRoot, res, url)
     })
 }
 
