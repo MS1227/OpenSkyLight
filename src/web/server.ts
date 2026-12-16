@@ -2,6 +2,7 @@ import {createServer, type IncomingMessage, type ServerResponse} from 'node:http
 import {mkdirSync, promises as fs} from 'node:fs'
 import {extname, join, normalize, resolve, sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import QRCode from 'qrcode'
 import {DateTime} from 'luxon'
 import {and, eq, isNull} from 'drizzle-orm'
 import type {IpcChannel} from '@shared/ipc/contract'
@@ -49,6 +50,11 @@ function unsupported(feature: string): never {
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
     res.writeHead(status, {'Content-Type': 'application/json', 'Cache-Control': 'no-store'})
     res.end(JSON.stringify(body))
+}
+
+function isLoopbackIp(ip: string): boolean {
+    const normalized = ip.replace(/^::ffff:/, '')
+    return normalized === '127.0.0.1' || normalized === '::1' || normalized === 'localhost'
 }
 
 function readBody(req: IncomingMessage): Promise<string | null> {
@@ -114,6 +120,7 @@ export interface WebHttpServerDeps {
     version: string
     surface: ApiSurface
     rpcDispatch: (channel: IpcChannel, payload: unknown) => Promise<unknown>
+    issuePairingUrl?: () => { url: string }
     verifyToken?: (token: string) => boolean
     dmz?: {
         allowedOrigins: string[]
@@ -193,6 +200,44 @@ export function createWebHttpServer(deps: WebHttpServerDeps) {
         const url = req.url ?? '/'
         if (url === '/api/health' && req.method === 'GET') {
             sendJson(res, 200, {app: 'openskylight-web', version: deps.version})
+            return
+        }
+        const pathOnly = url.split('?')[0]
+        if (pathOnly === '/api/pairing-url' || pathOnly === '/api/pairing-qr.svg') {
+            if (req.method !== 'GET') {
+                sendJson(res, 405, {ok: false, error: {code: 'METHOD', message: 'GET only'}})
+                return
+            }
+            // This mints a real bearer token — only local SSH/terminal callers may use it.
+            if (!isLoopbackIp(getIp(req))) {
+                sendJson(res, 403, {ok: false, error: {code: 'FORBIDDEN', message: 'Local access only'}})
+                return
+            }
+            if (!deps.issuePairingUrl) {
+                sendJson(res, 404, {ok: false, error: {code: 'NOT_FOUND', message: 'Pairing unavailable'}})
+                return
+            }
+            void (async () => {
+                try {
+                    const {url: pairingUrl} = deps.issuePairingUrl!()
+                    if (pathOnly === '/api/pairing-qr.svg') {
+                        const svg = await QRCode.toString(pairingUrl, {type: 'svg', width: 512, margin: 2})
+                        res.writeHead(200, {
+                            'Content-Type': 'image/svg+xml',
+                            'Cache-Control': 'no-store',
+                            'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'"
+                        })
+                        res.end(svg)
+                        return
+                    }
+                    sendJson(res, 200, {url: pairingUrl})
+                } catch (err) {
+                    sendJson(res, 500, {
+                        ok: false,
+                        error: {code: 'PAIRING_FAILED', message: err instanceof Error ? err.message : 'Could not mint pairing URL'}
+                    })
+                }
+            })()
             return
         }
         const rpcMatch = url.match(/^\/api\/rpc\/([^/?]+)$/)
@@ -310,6 +355,16 @@ export async function main(): Promise<void> {
     const pairApiBase = `${(pairApiBaseUrl ?? pairShellBase).replace(/\/$/, '')}/`
     if (!pairBaseUrl && !resolvedLanIp) {
         console.warn('[web] No LAN IP detected for companion pairing; using localhost. Set OSL_PAIR_BASE_URL to override.')
+    }
+
+    function mintPairingUrl(): {url: string} {
+        const token = tokens.issue()
+        const url = `${pairShellBase}#t=${token}&api=${encodeURIComponent(pairApiBase)}`
+        console.log('[web] Pairing URL:', url)
+        if (pairShellBase.includes('localhost') || pairShellBase.includes('127.0.0.1')) {
+            console.warn('[web] Pairing URL is localhost; phones cannot reach it. Set OSL_PAIR_BASE_URL to http://<pi-lan-ip>:8420/')
+        }
+        return {url}
     }
 
     let icsTimer: NodeJS.Timeout | null = null
@@ -440,15 +495,7 @@ export async function main(): Promise<void> {
                 pairedCount: tokens.count(),
                 lastError: null
             }),
-            issueToken: () => {
-                const token = tokens.issue()
-                const url = `${pairShellBase}#t=${token}&api=${encodeURIComponent(pairApiBase)}`
-                console.log('[web] Pairing URL:', url)
-                if (pairShellBase.includes('localhost') || pairShellBase.includes('127.0.0.1')) {
-                    console.warn('[web] Pairing URL is localhost; phones cannot reach it. Set OSL_PAIR_BASE_URL to http://<pi-lan-ip>:8420/')
-                }
-                return {url}
-            },
+            issueToken: () => mintPairingUrl(),
             unpairAll: () => tokens.revokeAll(),
             stop: () => undefined,
             shutdown: () => undefined
@@ -473,6 +520,7 @@ export async function main(): Promise<void> {
         version: process.env.npm_package_version ?? 'dev',
         surface: 'lan',
         rpcDispatch,
+        issuePairingUrl: mintPairingUrl,
         verifyToken: tokens.verify,
         dmz: {companionStaticRoot} as WebHttpServerDeps['dmz']
     })

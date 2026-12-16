@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react'
 import { DateTime } from 'luxon'
-import { getToken, setUnauthorizedHandler } from './api/client'
+import { adoptTokenFromPairingUrl, getToken, setUnauthorizedHandler } from './api/client'
 import { ListsPage } from './pages/ListsPage'
 import { MealsPage } from './pages/MealsPage'
 import { ChoresPage } from './pages/ChoresPage'
 import { AgendaPage } from './pages/AgendaPage'
 import { PairScreen } from './pages/PairScreen'
-import { InstallScreen } from './pages/InstallScreen'
 
 type TabId = 'lists' | 'meals' | 'chores' | 'agenda'
 
@@ -18,12 +17,12 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
 ]
 
 export default function App() {
-  const detectStandalone = (): boolean =>
-    window.matchMedia('(display-mode: standalone)').matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true
-
-  const [standalone, setStandalone] = useState(detectStandalone)
-  const [paired, setPaired] = useState(() => getToken() !== null)
+  // Opening/copying the pairing URL should pair just like scanning the QR code.
+  // The token lives in the URL fragment, so it never reaches the server logs.
+  const [paired, setPaired] = useState(() => {
+    adoptTokenFromPairingUrl(window.location.href)
+    return getToken() !== null
+  })
   const [tab, setTab] = useState<TabId>('lists')
 
   useEffect(() => {
@@ -31,7 +30,6 @@ export default function App() {
     setUnauthorizedHandler(() => setPaired(false))
   }, [])
 
-  if (!standalone) return <InstallScreen onRefresh={() => setStandalone(detectStandalone())} />
   if (!paired) return <PairScreen onPaired={() => setPaired(getToken() !== null)} />
 
   return (
