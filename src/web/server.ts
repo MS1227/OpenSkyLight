@@ -473,7 +473,8 @@ export async function main(): Promise<void> {
         version: process.env.npm_package_version ?? 'dev',
         surface: 'lan',
         rpcDispatch,
-        verifyToken: tokens.verify
+        verifyToken: tokens.verify,
+        dmz: {companionStaticRoot} as WebHttpServerDeps['dmz']
     })
 
     server.listen(port, '0.0.0.0', () => {
