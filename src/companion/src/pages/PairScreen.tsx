@@ -1,15 +1,13 @@
 import { useRef, useState } from 'react'
 import BarcodeScanner from 'react-qr-barcode-scanner'
 import { BarcodeStringFormat } from 'react-qr-barcode-scanner'
-import { GhostButton, PrimaryButton, TextInput } from '../components/ui'
+import { GhostButton, PrimaryButton } from '../components/ui'
 import { adoptTokenFromPairingUrl } from '../api/client'
 
 export function PairScreen({ onPaired }: { onPaired: () => void }) {
   const [showScanner, setShowScanner] = useState(false)
   const [stopStream, setStopStream] = useState(false)
   const [scannerError, setScannerError] = useState<string | null>(null)
-  const [manualUrl, setManualUrl] = useState('')
-  const [manualError, setManualError] = useState<string | null>(null)
   const resolvedRef = useRef(false)
 
   async function startScanner(): Promise<void> {
@@ -25,17 +23,6 @@ export function PairScreen({ onPaired }: { onPaired: () => void }) {
       setShowScanner(false)
       setStopStream(false)
     }, 0)
-  }
-
-  function applyManualUrl(): void {
-    const raw = manualUrl.trim()
-    if (!raw) return
-    if (!adoptTokenFromPairingUrl(raw)) {
-      setManualError('That does not look like a pairing URL. Make sure it contains a #t=... token.')
-      return
-    }
-    setManualError(null)
-    onPaired()
   }
 
   return (
@@ -91,21 +78,6 @@ export function PairScreen({ onPaired }: { onPaired: () => void }) {
       ) : (
         <PrimaryButton onClick={() => void startScanner()}>Scan QR with camera</PrimaryButton>
       )}
-      <div className="flex w-full max-w-xs flex-col gap-2">
-        <p className="text-sm font-semibold text-ink-soft">Can’t scan? Paste the pairing URL instead:</p>
-        <TextInput
-          value={manualUrl}
-          onChange={(v) => {
-            setManualUrl(v)
-            setManualError(null)
-          }}
-          placeholder="http://192.168.68.69:8420/#t=..."
-        />
-        <PrimaryButton onClick={applyManualUrl} disabled={!manualUrl.trim()}>
-          Use pairing URL
-        </PrimaryButton>
-        {manualError ? <p className="text-sm font-semibold text-red-600">{manualError}</p> : null}
-      </div>
       {scannerError ? <p className="max-w-xs text-sm font-semibold text-red-600">{scannerError}</p> : null}
     </div>
   )

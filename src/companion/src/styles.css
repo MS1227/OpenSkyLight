@@ -4,8 +4,9 @@
 @import '../../shared/styles/tokens.css';
 
 html,
-body {
-  min-height: 100%;
+body,
+#root {
+  height: 100%;
 }
 
 html {
@@ -18,15 +19,6 @@ body {
   color: var(--color-ink);
   overscroll-behavior-y: none;
   -webkit-tap-highlight-color: transparent;
-  min-height: 100vh;
-  min-height: 100dvh;
-}
-
-#root {
-  min-height: 100vh;
-  min-height: 100dvh;
-  display: flex;
-  flex-direction: column;
 }
 
 @utility pressable {

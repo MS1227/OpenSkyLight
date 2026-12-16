@@ -972,17 +972,10 @@ function CompanionSection() {
   if (!settings) return null
   const companion = settings.companion
 
-  const [pairError, setPairError] = useState<string | null>(null)
-
   const pair = async (): Promise<void> => {
-    setPairError(null)
-    try {
-      const { url } = await companionMutations.issueToken.mutateAsync(undefined)
-      const dataUrl = await QRCode.toDataURL(url, { width: 480, margin: 1 })
-      setQr({ url, dataUrl })
-    } catch (err) {
-      setPairError(err instanceof Error ? err.message : 'Could not create pairing URL')
-    }
+    const { url } = await companionMutations.issueToken.mutateAsync(undefined)
+    const dataUrl = await QRCode.toDataURL(url, { width: 480, margin: 1 })
+    setQr({ url, dataUrl })
   }
 
   const draftPort = portDraft === null ? companion.port : Number(portDraft)
@@ -1043,11 +1036,8 @@ function CompanionSection() {
                 </BigButton>
               )}
             </div>
-            {pairError ? (
-              <p className="text-sm font-semibold text-ember-deep">{pairError}</p>
-            ) : null}
             <p className="text-sm font-semibold text-ink-faint">
-              If phones can't connect, allow OpenSkyLight through Windows Firewall (Private networks) or your Pi firewall (e.g. ufw) for the companion port.
+              If phones can't connect, allow OpenSkyLight through Windows Firewall (Private networks).
             </p>
           </>
         )}
@@ -1057,28 +1047,11 @@ function CompanionSection() {
         {qr && (
           <div className="flex flex-col items-center gap-3">
             <img src={qr.dataUrl} alt="Pairing QR code" className="h-64 w-64 rounded-xl bg-white p-2" />
-            {qr.url.includes('localhost') || qr.url.includes('127.0.0.1') ? (
-              <p className="max-w-sm text-center text-sm font-semibold text-ember-deep">
-                This URL points to localhost and will not work on your phone. Connect the Pi to the same Wi-Fi/Ethernet as your phone and try again.
-              </p>
-            ) : null}
             <p className="max-w-sm text-center text-sm font-semibold break-all text-ink-faint">{qr.url}</p>
-            <BigButton
-              variant="ghost"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(qr.url)
-                } catch {
-                  // ignore
-                }
-              }}
-            >
-              Copy URL
-            </BigButton>
-            {(status?.urls.length ?? 0) > 0 && (
+            {(status?.urls.length ?? 0) > 1 && (
               <p className="max-w-sm text-center text-xs font-semibold text-ink-faint">
-                Other reachable addresses on this device:{' '}
-                {status?.urls.map((u) => new URL(u).hostname).join(', ')}
+                Wrong network? This computer is also reachable at{' '}
+                {status?.urls.slice(1).map((u) => new URL(u).hostname).join(', ')}
               </p>
             )}
             <p className="max-w-sm text-center text-sm font-semibold text-ink-soft">

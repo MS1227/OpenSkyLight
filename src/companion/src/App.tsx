@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { DateTime } from 'luxon'
-import { adoptTokenFromPairingUrl, getToken, setUnauthorizedHandler } from './api/client'
+import { getToken, setUnauthorizedHandler } from './api/client'
 import { ListsPage } from './pages/ListsPage'
 import { MealsPage } from './pages/MealsPage'
 import { ChoresPage } from './pages/ChoresPage'
 import { AgendaPage } from './pages/AgendaPage'
 import { PairScreen } from './pages/PairScreen'
+import { InstallScreen } from './pages/InstallScreen'
 
 type TabId = 'lists' | 'meals' | 'chores' | 'agenda'
 
@@ -17,12 +18,12 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
 ]
 
 export default function App() {
-  // Opening/copying the pairing URL should pair just like scanning the QR code.
-  // The token lives in the URL fragment, so it never reaches the server logs.
-  const [paired, setPaired] = useState(() => {
-    adoptTokenFromPairingUrl(window.location.href)
-    return getToken() !== null
-  })
+  const detectStandalone = (): boolean =>
+    window.matchMedia('(display-mode: standalone)').matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true
+
+  const [standalone, setStandalone] = useState(detectStandalone)
+  const [paired, setPaired] = useState(() => getToken() !== null)
   const [tab, setTab] = useState<TabId>('lists')
 
   useEffect(() => {
@@ -30,10 +31,11 @@ export default function App() {
     setUnauthorizedHandler(() => setPaired(false))
   }, [])
 
+  if (!standalone) return <InstallScreen onRefresh={() => setStandalone(detectStandalone())} />
   if (!paired) return <PairScreen onPaired={() => setPaired(getToken() !== null)} />
 
   return (
-    <div className="flex w-full flex-1 flex-col">
+    <div className="flex h-full flex-col">
       <header className="flex items-baseline gap-2 px-5 pt-5 pb-3" style={{ paddingTop: 'max(1.25rem, env(safe-area-inset-top))' }}>
         <h1 className="font-display text-2xl font-semibold">{TABS.find((t) => t.id === tab)?.label}</h1>
         <span className="text-sm font-bold text-ink-faint">{DateTime.now().toFormat('ccc, LLL d')}</span>
@@ -49,20 +51,20 @@ export default function App() {
       </main>
 
       <nav
-        className="flex shrink-0 border-t border-line bg-card"
-        style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+        className="flex border-t border-line bg-card"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
         {TABS.map((t) => (
           <button
             key={t.id}
             type="button"
             onClick={() => setTab(t.id)}
-            className={`pressable flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-extrabold leading-tight ${
+            className={`pressable flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-extrabold ${
               tab === t.id ? 'text-ember' : 'text-ink-faint'
             }`}
           >
             <span className="text-lg leading-none">{t.icon}</span>
-            <span className="max-w-full truncate">{t.label}</span>
+            {t.label}
           </button>
         ))}
       </nav>
