@@ -242,12 +242,26 @@ export function createCompanionServer(deps: CompanionServerDeps) {
   }
 
   /** Mint a pairing URL — token rides in the fragment so it never reaches server logs. */
+  function resolveBestLanIp(): string | null {
+    const ips = pickLanAddresses()
+    if (ips.length > 0) return ips[0]!
+    return null
+  }
+
   function issueToken(): { url: string } {
     const { port } = deps.settings.getAll().companion
     const token = deps.tokens.issue()
-    const [best] = pickLanAddresses()
-    const base = `http://${best ?? 'localhost'}:${boundPort ?? port}/`
-    return { url: `${base}#t=${token}&api=${encodeURIComponent(base)}` }
+    const best = resolveBestLanIp()
+    if (!best) {
+      const msg =
+        'No reachable home-network IP found. Connect this device to Wi-Fi/Ethernet on the same network as your phone and try again.'
+      console.error('[companion]', msg)
+      throw new Error(msg)
+    }
+    const base = `http://${best}:${boundPort ?? port}/`
+    const url = `${base}#t=${token}&api=${encodeURIComponent(base)}`
+    console.log('[companion] Pairing URL:', url)
+    return { url }
   }
 
   function unpairAll(): void {
