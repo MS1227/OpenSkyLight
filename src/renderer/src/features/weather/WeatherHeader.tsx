@@ -42,7 +42,14 @@ export function WeatherButton() {
         aria-label="Weather forecast"
       >
         <Icon size={34} className="text-ember-deep" />
-        <span className="font-display text-3xl leading-none">{weather.temperature}°</span>
+        <span className="flex flex-col leading-none">
+          <span className="font-display text-3xl leading-none">{weather.temperature}°</span>
+          {weather.daily[0] && (
+            <span className="mt-0.5 text-[11px] font-bold leading-none text-ink-soft">
+              H {weather.daily[0].high}° <span className="text-ink-faint">L {weather.daily[0].low}°</span>
+            </span>
+          )}
+        </span>
         {/* hidden on narrow displays — the tap-for-forecast dialog still has all 5 days */}
         {weather.daily.length > 1 && (
           <span className="ml-1 hidden items-center gap-2.5 border-l border-ink-faint/30 pl-3 min-[1500px]:flex">
